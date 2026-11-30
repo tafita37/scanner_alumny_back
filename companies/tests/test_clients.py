@@ -24,3 +24,8 @@ class RouteTests(SimpleTestCase):
         url = reverse('companies:client-list')
         self.assertEqual(url, '/api/companies/clients/')
         self.assertIs(resolve(url).func, client_controller.get_clients)
+
+    def test_detail_route(self):
+        url = reverse('companies:client-detail', args=[3])
+        self.assertEqual(url, '/api/companies/clients/3/')
+        self.assertIs(resolve(url).func, client_controller.get_client_detail)
