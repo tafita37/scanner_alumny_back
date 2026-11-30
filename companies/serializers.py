@@ -67,6 +67,31 @@ class CeoSaveSerializer(serializers.Serializer):
         return data
 
 
+CEO_CONTACT_ERRORS = {
+    'blank': 'Ce champ ne peut pas être vide.',
+    'null': 'Ce champ ne peut pas être nul.',
+    'invalid': 'Saisissez une valeur valide.',
+    'max_length': 'Assurez-vous que ce champ ne comporte pas plus de {max_length} caractères.',
+}
+
+
+class CeoContactUpdateSerializer(serializers.Serializer):
+    """
+    Coordonnées du dirigeant modifiables depuis la fiche client (PATCH partiel : les deux champs
+    sont optionnels). Tout autre champ envoyé est ignoré. Messages en français, quelle que soit
+    la langue du projet.
+    """
+
+    email = serializers.EmailField(
+        max_length=50, required=False,
+        error_messages={**CEO_CONTACT_ERRORS, 'invalid': 'Saisissez une adresse e-mail valide.'},
+    )
+    phone_number = serializers.CharField(max_length=50, required=False, error_messages=CEO_CONTACT_ERRORS)
+
+    def validate_email(self, value):
+        return value.lower()
+
+
 class CompanySaveSerializer(serializers.Serializer):
     """
     Entreprise de l'audit, retrouvée par son SIREN. Les autres champs ne servent
