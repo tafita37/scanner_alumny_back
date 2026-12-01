@@ -6,10 +6,15 @@ Clients (entreprises auditées), calculés à chaque appel (rien n'est enregistr
 - Fiche : identité de l'entreprise et historique de ses audits. Statut, étape, perte annuelle et
   score de santé viennent des mêmes fonctions que le tableau de bord, pour que les chiffres soient
   identiques sur les deux pages.
+- Rafraîchissement depuis l'INSEE : raison sociale, code NAF, commune et catégorie juridique. Le
+  secteur Alumny, le dirigeant et les chiffres des audits (effectif, CA, bénéfice) ne sont pas touchés.
 """
+from django.db import transaction
 from django.db.models import Count, F, Max
 
-from ..models import Audit, Company
+from ..controllers.audit_controller import fetchCity, save_city
+from ..controllers.company_controller import fetchSiretSociety, format_insee_companies
+from ..models import Audit, City, Company, CompanyType
 from .dashboard import _loss_and_score, audit_status, audit_step
 from .indicators import latest_extractions
 
@@ -117,3 +122,67 @@ def get_client(company_id: int) -> dict | None:
         'dirigeant': _dirigeant_detail(company),
         'audits': [_audit_summary(audit) for audit in audits],
     }
+
+
+class InseeUnavailableError(Exception):
+    """L'INSEE n'a pas répondu (ou a renvoyé une erreur)."""
+
+
+class SirenNotFoundError(Exception):
+    """L'INSEE ne connaît aucun établissement pour ce SIREN."""
+
+
+def _find_city(code_insee: str) -> City | None:
+    """Commune par code INSEE, créée via l'API Géo si elle n'est pas en base ; None si introuvable."""
+    city = City.objects.filter(code_insee=code_insee).first()
+    if city is not None:
+        return city
+    data = fetchCity(code_insee)
+    return save_city(data) if data else None
+
+
+def refresh_client(company: Company) -> list[dict]:
+    """
+    Met à jour la raison sociale, le code NAF, la commune et la catégorie juridique du client
+    d'après l'établissement siège renvoyé par l'INSEE ; renvoie la liste des modifications
+    ({champ, avant, apres}, vide si rien n'a changé). Une commune ou une catégorie juridique
+    introuvable (ni en base, ni via l'API Géo pour la commune) laisse la valeur actuelle.
+    Lève InseeUnavailableError si l'INSEE ne répond pas, SirenNotFoundError s'il ne connaît pas le SIREN.
+    """
+    data = fetchSiretSociety(company.siren_number, 1)
+    if data is None:
+        raise InseeUnavailableError
+    etablissements = [e for e in data.get('etablissements', []) if e.get('siren') == company.siren_number]
+    if not etablissements:
+        raise SirenNotFoundError
+    data = {**data, 'etablissements': etablissements[:1]}
+
+    type_code = etablissements[0]['uniteLegale'].get('categorieJuridiqueUniteLegale')
+    company_type = CompanyType.objects.filter(code=type_code).first() if type_code else None
+    insee = format_insee_companies(data, {company_type.code: company_type.label} if company_type else {})[0]
+
+    changes, fields = [], []
+
+    def change(field, before, after, value):
+        changes.append({'champ': field, 'avant': before, 'apres': after})
+        setattr(company, field, value)
+        fields.append(field)
+
+    with transaction.atomic():
+        for field in ('company_name', 'naf_code'):
+            value = insee[field]
+            if value and value != getattr(company, field):
+                change(field, getattr(company, field), value, value)
+
+        code_insee = insee['city_code_insee']
+        if code_insee and code_insee != company.city.code_insee:
+            city = _find_city(code_insee)
+            if city is not None:
+                change('city', company.city.name, city.name, city)
+
+        if company_type is not None and company_type.id != company.company_type_id:
+            change('company_type', company.company_type.label, company_type.label, company_type)
+
+        if fields:
+            company.save(update_fields=fields)
+    return changes

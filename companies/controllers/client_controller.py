@@ -5,7 +5,9 @@ from rest_framework.response import Response
 
 from ..models import Company
 from ..serializers import CeoContactUpdateSerializer
-from ..services.clients import get_client, list_clients
+from ..services.clients import (
+    InseeUnavailableError, SirenNotFoundError, get_client, list_clients, refresh_client,
+)
 
 
 @api_view(['GET'])
@@ -58,3 +60,27 @@ def update_client_ceo(request, pk):
             setattr(ceo_info, field, value)
         ceo_info.save(update_fields=list(serializer.validated_data))
     return Response(get_client(pk), status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def refresh_client_from_insee(request, pk):
+    """
+    Rafraîchit le client depuis l'INSEE (raison sociale, code NAF, commune, catégorie juridique)
+    et renvoie {client: fiche complète, modifications: [{champ, avant, apres}]}.
+    Ne touche ni au secteur Alumny, ni au dirigeant, ni aux chiffres des audits.
+    404 si le client n'existe pas ou si l'INSEE ne connaît pas son SIREN ; 502 si l'INSEE ne répond pas.
+    """
+    company = Company.objects.select_related('city', 'company_type').filter(pk=pk).first()
+    if company is None:
+        return Response({'detail': 'Client introuvable.'}, status=status.HTTP_404_NOT_FOUND)
+    try:
+        changes = refresh_client(company)
+    except SirenNotFoundError:
+        return Response({'detail': "SIREN introuvable à l'INSEE."}, status=status.HTTP_404_NOT_FOUND)
+    except InseeUnavailableError:
+        return Response(
+            {'detail': 'INSEE injoignable, réessayez plus tard.'},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+    return Response({'client': get_client(pk), 'modifications': changes}, status=status.HTTP_200_OK)

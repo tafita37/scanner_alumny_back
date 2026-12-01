@@ -1,13 +1,17 @@
 """
-Tests de la liste des clients sans base de données : dirigeant absent et route.
+Tests des clients sans base de données : dirigeant absent, routes, validation des coordonnées du
+dirigeant et erreurs INSEE du rafraîchissement (INSEE simulé).
 Lancement : python manage.py test companies.tests.test_clients
 """
+from unittest import mock
+
 from django.test import SimpleTestCase
 from django.urls import resolve, reverse
 
-from companies.controllers import client_controller
+from companies.controllers import client_controller, company_controller
+from companies.models import Company
 from companies.serializers import CeoContactUpdateSerializer
-from companies.services.clients import _dirigeant
+from companies.services.clients import InseeUnavailableError, SirenNotFoundError, _dirigeant, refresh_client
 
 
 class DirigeantTests(SimpleTestCase):
@@ -36,6 +40,11 @@ class RouteTests(SimpleTestCase):
         self.assertEqual(url, '/api/companies/clients/3/update/')
         self.assertIs(resolve(url).func, client_controller.update_client_ceo)
 
+    def test_refresh_route(self):
+        url = reverse('companies:client-refresh', args=[3])
+        self.assertEqual(url, '/api/companies/clients/3/refresh/')
+        self.assertIs(resolve(url).func, client_controller.refresh_client_from_insee)
+
 
 class CeoContactUpdateSerializerTests(SimpleTestCase):
     def validate(self, data):
@@ -61,3 +70,37 @@ class CeoContactUpdateSerializerTests(SimpleTestCase):
 
     def test_blank_email(self):
         self.assertEqual(self.validate({'email': ''}).errors, {'email': ['Ce champ ne peut pas être vide.']})
+
+
+class FetchSiretSocietyTests(SimpleTestCase):
+    def fetch(self, status_code):
+        response = mock.Mock(status_code=status_code, json=lambda: {'etablissements': [{'siren': '1'}]})
+        with mock.patch.object(company_controller.requests, 'get', return_value=response):
+            return company_controller.fetchSiretSociety('812456789', 1)
+
+    def test_unknown_siren_gives_empty_list(self):
+        self.assertEqual(self.fetch(404), {'etablissements': []})
+
+    def test_other_error_gives_none(self):
+        self.assertIsNone(self.fetch(500))
+
+    def test_ok(self):
+        self.assertEqual(self.fetch(200), {'etablissements': [{'siren': '1'}]})
+
+
+class RefreshErrorsTests(SimpleTestCase):
+    def refresh(self, insee_data):
+        with mock.patch('companies.services.clients.fetchSiretSociety', return_value=insee_data):
+            return refresh_client(Company(siren_number='812456789'))
+
+    def test_insee_unavailable(self):
+        with self.assertRaises(InseeUnavailableError):
+            self.refresh(None)
+
+    def test_siren_not_found(self):
+        with self.assertRaises(SirenNotFoundError):
+            self.refresh({'etablissements': []})
+
+    def test_other_siren_is_ignored(self):
+        with self.assertRaises(SirenNotFoundError):
+            self.refresh({'etablissements': [{'siren': '999999999'}]})
