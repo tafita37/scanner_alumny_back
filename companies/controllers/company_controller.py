@@ -25,6 +25,9 @@ def fetchSiretSociety(siret, nombre=5) :
     except requests.RequestException:
         # INSEE injoignable : on se contente des résultats de la base.
         return None
+    if response.status_code == 404:
+        # Aucun établissement pour ce SIREN : l'INSEE répond 404 au lieu d'une liste vide.
+        return {'etablissements': []}
     return response.json() if response.status_code == 200 else None
 
 
