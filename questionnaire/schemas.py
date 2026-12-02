@@ -23,7 +23,9 @@ class Strict(BaseModel):
 class QuestionGeneree(Strict):
     label: str = Field(description="La question, courte, adressée au dirigeant. Une seule information demandée.")
     rationale: str = Field(
-        description="Pourquoi la poser : la perte financière visée et le constat qui y mène (chiffres, document, page)."
+        description="Pourquoi la poser : la perte financière visée et le constat qui y mène (chiffres, document, page). "
+                    "Si la question porte une variable : ce à quoi sert la donnée, repris de l'usage de l'entrée "
+                    "(entrees_a_demander), jamais un autre calcul."
     )
     answer_type: Literal[TYPES_REPONSE] = Field(
         description="Forme de la réponse attendue : montant (en euros), pourcentage, nombre, date, oui_non, "

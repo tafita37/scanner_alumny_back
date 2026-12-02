@@ -163,7 +163,8 @@ def read_audit_context(audit_id: int) -> dict:
       au LLM de repérer un écart entre ce qui est publié et ce que disent les comptes.
     - `entrees_a_demander` : entrées du moteur de calcul que les questions peuvent porter en
       variable (obligatoires : manquantes ; sinon : valeur des documents à faire confirmer). Clés,
-      libellés, unités et montants seulement : aucune donnée personnelle.
+      libellés, unités, usages (calcul du cockpit alimenté, texte fixe du moteur) et montants
+      seulement : aucune donnée personnelle.
     Lève Audit.DoesNotExist si l'audit n'existe pas.
     """
     return read_audit_context_with_aliases(audit_id)[0]

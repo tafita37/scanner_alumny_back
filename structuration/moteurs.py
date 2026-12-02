@@ -15,7 +15,8 @@ Aucune formule n'est inventée. Statuts :
 Une réponse du dirigeant remplace la valeur tirée des documents : la réalité prime sur les documents.
 
 Quand Ny Aina valide une méthode, il suffit de remplacer ici un `calcul=None` (ou une entrée
-non_defini) par le calcul : le format renvoyé au front ne change pas.
+non_defini) par le calcul : le format renvoyé au front ne change pas. Penser à mettre à jour
+l'`usage` des entrées concernées dans le CATALOGUE.
 """
 
 from dataclasses import dataclass
@@ -36,38 +37,91 @@ PARAMETRES = {
 class Entree:
     label: str
     unite: str | None
+    # À quoi sert l'entrée dans les calculs du cockpit. Transmis à l'agent du questionnaire (il le
+    # reprend dans la justification au lieu de l'inventer) et renvoyé avec la question par l'API.
+    # À tenir à jour quand une formule change.
+    usage: str
     # Peut être demandée au dirigeant (variable d'une question). Non : seul un document la donne.
     demandable: bool = True
 
 
+_AUCUN_CALCUL = "n'entre dans aucun calcul du cockpit pour l'instant"
+_COUT_HORAIRE = ("Sert à calculer le coût horaire réel : (masse salariale mensuelle + charges fixes de structure) "
+                 "÷ heures facturables (CHr en BTP, coût du temps en services).")
+
 CATALOGUE = {
     # Communes
-    "effectif": Entree("Effectif", "salariés"),
-    "masse_salariale_mensuelle": Entree("Masse salariale mensuelle", "€"),
-    "charges_fixes_structure": Entree("Charges fixes de structure mensuelles", "€"),
-    "delai_reglement_moyen": Entree("Délai de règlement moyen", "j"),
-    "acompte_moyen": Entree("Acompte moyen", "%"),
+    "effectif": Entree("Effectif", "salariés", f"Contexte de l'entreprise : {_AUCUN_CALCUL}."),
+    "masse_salariale_mensuelle": Entree("Masse salariale mensuelle", "€", _COUT_HORAIRE),
+    "charges_fixes_structure": Entree("Charges fixes de structure mensuelles", "€", _COUT_HORAIRE),
+    "delai_reglement_moyen": Entree(
+        "Délai de règlement moyen", "j",
+        "Sert à l'indice de risque BFR / trésorerie (méthode de calcul à définir)."),
+    "acompte_moyen": Entree("Acompte moyen", "%", f"Contexte des conditions de paiement : {_AUCUN_CALCUL}."),
     # BTP
-    "heures_facturables_mensuelles": Entree("Heures facturables réelles par mois", "h"),
-    "coefficient_improductivite": Entree("Coefficient d'improductivité", "%", demandable=False),
-    "taux_horaire_facture": Entree("Taux horaire facturé", "€/h"),
-    "volume_heures_mensuel": Entree("Volume d'heures mensuel", "h"),
+    "heures_facturables_mensuelles": Entree(
+        "Heures facturables réelles par mois", "h",
+        "Sert à calculer le coût horaire chargé réel (CHr) : (masse salariale mensuelle + charges fixes de "
+        "structure) ÷ heures facturables réelles. Le CHr est ensuite comparé au taux horaire facturé."),
+    "coefficient_improductivite": Entree(
+        "Coefficient d'improductivité", "%",
+        "Corrige le coût horaire chargé réel (CHr) ; emplacement dans la formule à valider.", demandable=False),
+    "taux_horaire_facture": Entree(
+        "Taux horaire facturé", "€/h",
+        "Prix de vente d'une heure, comparé au coût horaire chargé réel (CHr) : écart de facturation "
+        "main-d'œuvre Emo = (CHr − taux horaire facturé) × volume d'heures mensuel."),
+    "volume_heures_mensuel": Entree(
+        "Volume d'heures mensuel", "h",
+        "Sert à chiffrer l'écart de facturation main-d'œuvre : Emo = (CHr − taux horaire facturé) × volume "
+        "d'heures mensuel."),
     # Services
-    "heures_vendues_mensuelles": Entree("Heures facturables réellement vendues par mois", "h"),
-    "tjm_vendu_regie": Entree("TJM vendu en régie", "€/j"),
-    "tjm_implicite_forfaits": Entree("TJM implicite des forfaits", "€/j"),
-    "taux_occupation": Entree("Taux d'occupation (part du temps facturée)", "%"),
-    "heures_hors_forfait_mensuelles": Entree("Heures passées hors forfait, non facturées, par mois", "h"),
-    "heures_execution_dirigeant_mensuelles": Entree("Heures d'exécution du dirigeant par mois", "h"),
+    "heures_vendues_mensuelles": Entree(
+        "Heures facturables réellement vendues par mois", "h",
+        "Sert à calculer le coût du temps : (masse salariale mensuelle + charges fixes de structure) ÷ heures "
+        "réellement vendues par mois. Il est ensuite comparé au TJM vendu en régie."),
+    "tjm_vendu_regie": Entree(
+        "TJM vendu en régie", "€/j",
+        "Prix de vente d'une journée, comparé au coût du temps (écart TJM réel chargé / TJM vendu)."),
+    "tjm_implicite_forfaits": Entree(
+        "TJM implicite des forfaits", "€/j", f"Contexte des prix des forfaits : {_AUCUN_CALCUL}."),
+    "taux_occupation": Entree(
+        "Taux d'occupation (part du temps facturée)", "%",
+        "Sert à chiffrer la perte due au temps non facturable (méthode de calcul à définir)."),
+    "heures_hors_forfait_mensuelles": Entree(
+        "Heures passées hors forfait, non facturées, par mois", "h",
+        "Sert à chiffrer la perte due aux heures hors forfait non facturées (méthode de calcul à définir)."),
+    "heures_execution_dirigeant_mensuelles": Entree(
+        "Heures d'exécution du dirigeant par mois", "h",
+        "Sert à chiffrer la perte d'opportunité du temps d'exécution du dirigeant (méthode de calcul à définir)."),
     # Industrie
-    "marge_sur_couts_variables": Entree("Marge sur coûts variables des commandes", "€", demandable=False),
-    "stocks": Entree("Stocks", "€"),
-    "dotations_amortissements": Entree("Dotations aux amortissements de l'exercice", "€", demandable=False),
-    "installations_techniques_brut": Entree("Installations techniques (valeur brute)", "€", demandable=False),
-    "installations_techniques_net": Entree("Installations techniques (valeur nette)", "€", demandable=False),
-    "cout_non_qualite_annuel": Entree("Coût annuel des rebuts et de la non-qualité", "€"),
-    "heures_arret_machine_mensuelles": Entree("Heures d'arrêt machine par mois", "h"),
+    "marge_sur_couts_variables": Entree(
+        "Marge sur coûts variables des commandes", "€",
+        "Sert au taux de marge sur coûts variables : marge ÷ chiffre d'affaires des mêmes commandes.",
+        demandable=False),
+    "stocks": Entree(
+        "Stocks", "€", "Sert au coût du sur-stockage : stocks × taux de portage (taux à définir)."),
+    "dotations_amortissements": Entree(
+        "Dotations aux amortissements de l'exercice", "€",
+        "Sert au coût des arrêts machine (base du coût horaire machine à définir).", demandable=False),
+    "installations_techniques_brut": Entree(
+        "Installations techniques (valeur brute)", "€", f"Contexte du parc machines : {_AUCUN_CALCUL}.",
+        demandable=False),
+    "installations_techniques_net": Entree(
+        "Installations techniques (valeur nette)", "€", f"Contexte du parc machines : {_AUCUN_CALCUL}.",
+        demandable=False),
+    "cout_non_qualite_annuel": Entree(
+        "Coût annuel des rebuts et de la non-qualité", "€",
+        "Repris tel quel comme coût de non-qualité dans la perte annuelle."),
+    "heures_arret_machine_mensuelles": Entree(
+        "Heures d'arrêt machine par mois", "h",
+        "Sert au coût des arrêts machine : heures d'arrêt × coût horaire machine (base à définir)."),
 }
+
+
+def usage_entree(cle: str | None) -> str | None:
+    """Usage de l'entrée du moteur dans les calculs du cockpit ; None si la clé n'en est pas une."""
+    entree = CATALOGUE.get(cle) if cle else None
+    return entree.usage if entree else None
 
 SOURCES = {"comptes_annuels": "comptes annuels", "api": "données publiées", "documents": "documents",
            "questionnaire": "questionnaire", "parametre": "paramètre"}
@@ -261,6 +315,7 @@ def entrees_a_demander(entrees: list[dict], reponses: dict) -> list[dict]:
             "cle": entree["cle"],
             "label": entree["label"],
             "unite": entree["unite"],
+            "usage": CATALOGUE[entree["cle"]].usage,
             "valeur": entree["valeur"],
             "source": entree["source"],
             "obligatoire": obligatoire,
