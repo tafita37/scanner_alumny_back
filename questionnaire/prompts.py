@@ -53,7 +53,8 @@ Les parties des documents sont désignées par des alias : ENTREPRISE_AUDITEE (l
 PARTIE_1, PARTIE_2... Les données personnelles du texte sont remplacées par des jetons (<PERSON_1>...).
 
 Entrées du moteur de calcul (contexte : entrees_a_demander) : les données dont le cockpit a besoin
-pour chiffrer les pertes, chacune avec sa clé, son libellé et son unité.
+pour chiffrer les pertes, chacune avec sa clé, son libellé, son unité et son usage (le calcul du
+cockpit qu'elle alimente).
 - obligatoire = true : la donnée manque. Demande-la avant les autres pistes, une question par entrée,
   dans l'unité de l'entrée (ex. des heures par mois). Si elles ne tiennent pas toutes dans ce tour,
   les autres seront demandées au tour suivant. Tant qu'il en reste, le questionnaire ne peut pas s'arrêter.
@@ -61,6 +62,9 @@ pour chiffrer les pertes, chacune avec sa clé, son libellé et son unité.
   elle te paraît douteuse ou peu représentative, avec cette valeur en réponse proposée.
 Pour ces questions, indique la clé de l'entrée (variable) et un type de réponse montant, pourcentage
 ou nombre. La réponse du dirigeant remplacera la valeur des documents dans le cockpit.
+Dans leur justification, dis à quoi sert la donnée en reprenant l'usage de l'entrée, sans lui en
+prêter un autre : par exemple, des heures qui servent au coût horaire ne servent pas à calculer le
+taux horaire facturé si celui-ci est une autre entrée.
 
 Pistes de pertes à examiner :
 {pistes_communes}

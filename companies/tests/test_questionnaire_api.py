@@ -75,8 +75,10 @@ class PayloadTests(SimpleTestCase):
         )
         payload = question_payload(question, [12, 70])
         self.assertIsNone(payload['variable'])
-        self.assertEqual(question_payload(Question(answer_type='nombre', variable='volume_heures_mensuel'), [])['variable'],
-                         'volume_heures_mensuel')
+        self.assertIsNone(payload['variable_usage'])
+        with_variable = question_payload(Question(answer_type='nombre', variable='volume_heures_mensuel'), [])
+        self.assertEqual(with_variable['variable'], 'volume_heures_mensuel')
+        self.assertIn("Emo = (CHr − taux horaire facturé)", with_variable['variable_usage'])
         self.assertEqual(payload['choices'], ['30 jours', '60 jours'])
         self.assertEqual((payload['suggested_answer'], payload['answer']), ('60 jours', '30 jours'))
         self.assertEqual(payload['document_ids'], [12, 70])

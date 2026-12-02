@@ -7,6 +7,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from structuration.moteurs import usage_entree
+
 from ..metier.questionnaire import StatutQuestionnaire
 from ..metier.question import StatutQuestion
 from ..models import Audit, Document, Question, Questionnaire
@@ -21,7 +23,10 @@ def decode(value):
 
 
 def question_payload(question: Question, document_ids: list[int]) -> dict:
-    """Question renvoyée par l'API, avec ses colonnes JSON décodées."""
+    """
+    Question renvoyée par l'API, avec ses colonnes JSON décodées. `variable_usage` : à quoi sert
+    l'entrée du moteur que la question demande (écrit par le code, pas par le LLM) ; null sans variable.
+    """
     return {
         'id': question.pk,
         'display_order': question.display_order,
@@ -31,6 +36,7 @@ def question_payload(question: Question, document_ids: list[int]) -> dict:
         'choices': decode(question.choices),
         'unit': question.unit,
         'variable': question.variable,
+        'variable_usage': usage_entree(question.variable),
         'document_ids': document_ids,
         'suggested_answer': decode(question.suggested_answer),
         'suggested_answer_source': question.suggested_answer_source,

@@ -9,8 +9,10 @@ from .moteurs import (
     NON_DEFINI,
     OK,
     calculer_cockpit,
+    CATALOGUE,
     calculs_services,
     entrees_a_demander,
+    usage_entree,
 )
 
 COMPTES = {
@@ -155,11 +157,21 @@ class ReponsesTests(TestCase):
                          {"heures_facturables_mensuelles", "volume_heures_mensuel"})
         self.assertEqual({c for c, e in a_demander.items() if not e["obligatoire"]},
                          {"taux_horaire_facture", "delai_reglement_moyen", "acompte_moyen"})
-        self.assertEqual(set(a_demander["volume_heures_mensuel"]), {"cle", "label", "unite", "valeur", "source",
-                                                                    "obligatoire"})
+        self.assertEqual(set(a_demander["volume_heures_mensuel"]), {"cle", "label", "unite", "usage", "valeur",
+                                                                    "source", "obligatoire"})
+        # L'usage dit le calcul réellement alimenté : les heures facturables servent au CHr (coût),
+        # pas au taux horaire facturé (prix), qui est une autre entrée
+        self.assertIn("coût horaire chargé réel (CHr)", a_demander["heures_facturables_mensuelles"]["usage"])
+        self.assertIn("Prix de vente d'une heure", a_demander["taux_horaire_facture"]["usage"])
         # Déjà demandée (même ignorée) : plus proposée
         reponses = {"volume_heures_mensuel": {"statut": "ignoree", "valeur": None, "tour": 1}}
         self.assertNotIn("volume_heures_mensuel", par_cle(entrees_a_demander(cockpit["entrees"], reponses)))
+
+    def test_usage_entree(self):
+        self.assertTrue(all(e.usage.strip() for e in CATALOGUE.values()))
+        self.assertEqual(usage_entree("volume_heures_mensuel"), CATALOGUE["volume_heures_mensuel"].usage)
+        self.assertIsNone(usage_entree(None))
+        self.assertIsNone(usage_entree("inconnue"))
 
 
 class ControlesTests(TestCase):

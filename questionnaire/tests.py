@@ -29,9 +29,11 @@ def valider(*questions, precedentes=(), entrees=()):
 
 
 ENTREES = [
-    {"cle": "volume_heures_mensuel", "label": "Volume d'heures mensuel", "unite": "h", "valeur": None,
+    {"cle": "volume_heures_mensuel", "label": "Volume d'heures mensuel", "unite": "h",
+     "usage": "Sert à chiffrer l'écart de facturation main-d'œuvre.", "valeur": None,
      "source": None, "obligatoire": True},
-    {"cle": "taux_horaire_facture", "label": "Taux horaire facturé", "unite": "€/h", "valeur": 42,
+    {"cle": "taux_horaire_facture", "label": "Taux horaire facturé", "unite": "€/h",
+     "usage": "Prix de vente d'une heure, comparé au CHr.", "valeur": 42,
      "source": "documents", "obligatoire": False},
 ]
 

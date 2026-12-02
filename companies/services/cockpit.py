@@ -86,7 +86,7 @@ def compute_cockpit(audit, indicators: dict | None = None) -> dict:
 def askable_entries(audit, indicators: dict | None = None) -> list[dict]:
     """
     Entrées du moteur que l'agent du questionnaire peut demander (`entrees_a_demander`) :
-    {cle, label, unite, valeur, source, obligatoire}. Liste vide si le secteur n'a pas de moteur.
+    {cle, label, unite, usage, valeur, source, obligatoire}. Liste vide si le secteur n'a pas de moteur.
     """
     try:
         cockpit, answers = _engine(audit, indicators)
